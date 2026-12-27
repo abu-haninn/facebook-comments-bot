@@ -39,6 +39,9 @@ const store = {
   del: (k) => { try { localStorage.removeItem(k); } catch { } },
 };
 let SERVER = (window.SERVER_URL || store.get('server')).replace(/\/+$/, '');
+// الرابط الخاص (#k=...) بيدخّل الجهاز ده من غير كلمة سر — بيتحفظ مرة واحدة وبيتشال من العنوان
+const linkKey = (location.hash.match(/^#k=([\w-]{32,})$/) || [])[1];
+if (linkKey) { store.set('pass', linkKey); history.replaceState(null, '', location.pathname); }
 let PASS = store.get('pass');
 
 async function api(path, method = 'GET', body) {
@@ -49,7 +52,7 @@ async function api(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && data.auth) { showLogin('كلمة السر غلط'); throw new Error('auth'); }
+  if (res.status === 401 && data.auth) { showLogin(data.error || 'مش قادر أدخل'); throw new Error('auth'); }
   if (!res.ok) throw new Error(data.error || 'حصل خطأ، جرب تاني');
   return data;
 }

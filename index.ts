@@ -1006,7 +1006,13 @@ async function api(req: Request, path: string): Promise<Response> {
   const got = req.headers.get('x-admin-password') || '';
   let decoded = got;
   try { decoded = decodeURIComponent(got); } catch { /* */ }
-  if (got !== pass && decoded !== pass) return json({ error: 'كلمة السر غلط', auth: true }, 401);
+  if (got !== pass && decoded !== pass) {
+    // الدخول من غير كلمة سر: الرابط الخاص بصاحب اللوحة فيه مفتاح طويل عشوائي محفوظ في الإعدادات
+    const key = decoded.length >= 32
+      ? await cached('access_key', 5 * 60_000, async () => String((await db.from('settings').select('access_key').eq('id', 1).maybeSingle()).data?.access_key || ''))
+      : '';
+    if (key.length < 32 || decoded !== key) return json({ error: 'افتح التطبيق من الرابط الخاص بيك', auth: true }, 401);
+  }
 
   const method = req.method;
   const body = method === 'GET' || method === 'DELETE' ? {} : await req.json().catch(() => ({}));
